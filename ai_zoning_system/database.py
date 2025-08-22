@@ -46,9 +46,19 @@ class AIZoningDatabase:
         self.db_path = db_path
         self.conn = sqlite3.connect(db_path, check_same_thread=False)
         
-        # Initialize AI components
-        self.embedding_model = SentenceTransformer('all-MiniLM-L6-v2')
-        self.chroma_client = chromadb.PersistentClient(path="./chroma_db")
+        # Initialize AI components with proper device handling
+        import torch
+        device = 'cuda' if torch.cuda.is_available() else 'cpu'
+        self.embedding_model = SentenceTransformer('all-MiniLM-L6-v2', device=device)
+        
+        # Initialize ChromaDB with proper settings
+        import chromadb.config as chroma_config
+        settings = chroma_config.Settings(
+            is_persistent=True,
+            persist_directory="./chroma_db",
+            anonymized_telemetry=False
+        )
+        self.chroma_client = chromadb.Client(settings)
         
         self._initialize_database()
         self._initialize_vector_store()

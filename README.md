@@ -16,6 +16,7 @@ This comprehensive system leverages artificial intelligence and machine learning
 ### 🤖 AI-Powered Analysis
 - **Machine Learning Models**: Advanced ML algorithms for property classification and analysis
 - **Natural Language Processing**: Intelligent parsing of zoning regulations and special provisions
+- **AI Chatbot Assistant**: Interactive Q&A system for zoning regulations and building requirements
 - **Computer Vision**: Satellite imagery analysis for lot characteristics (planned)
 - **Confidence Scoring**: AI-generated confidence metrics for analysis reliability
 
@@ -111,8 +112,9 @@ run_app.py              # Application launcher with setup
 1. **Property Analysis Page**: Enter address and get comprehensive analysis
 2. **Interactive Map**: Visual exploration of zoning and properties
 3. **Batch Analysis**: Process multiple properties simultaneously
-4. **Reports & Export**: Generate professional documentation
-5. **System Information**: About page with technical details
+4. **AI Assistant**: Intelligent chatbot for zoning Q&A and guidance
+5. **Reports & Export**: Generate professional documentation
+6. **System Information**: About page with technical details
 
 ### Advanced UI Components
 - **Modern Design**: Clean, professional interface with custom CSS
@@ -145,23 +147,7 @@ run_app.py              # Application launcher with setup
 
 ## 🔧 Configuration
 
-### Environment Variables
-Copy `.env.example` to `.env` and configure:
-
-```env
-# API Keys (optional - all features work without external APIs)
-# OPENAI_API_KEY=
-# GOOGLE_MAPS_API_KEY=
-
-# Database Configuration
-DATABASE_PATH=zoning_ai.db
-VECTOR_DB_PATH=./chroma_db
-
-# System Settings
-LOG_LEVEL=INFO
-CACHE_DURATION_HOURS=24
-REPORTS_DIRECTORY=reports
-```
+The system works out-of-the-box with no configuration required. All features use open-source components and local databases.
 
 ### System Requirements
 - **Memory**: 2GB RAM minimum, 4GB recommended

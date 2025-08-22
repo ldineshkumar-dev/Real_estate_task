@@ -49,9 +49,8 @@ class PropertyAnalysis:
     analysis_timestamp: str
 
 class AIPropertyAnalyzer:
-    def __init__(self, database, api_keys: Optional[Dict] = None):
+    def __init__(self, database):
         self.db = database
-        self.api_keys = api_keys or {}
         
         # Initialize AI components
         self.geolocator = Nominatim(user_agent="oakville_zoning_ai")
@@ -521,28 +520,3 @@ class AIPropertyAnalyzer:
             analysis_timestamp=datetime.now().isoformat()
         )
 
-class PropertyDataEnricher:
-    """Additional class for property data enrichment using external APIs"""
-    
-    def __init__(self, api_keys: Dict[str, str]):
-        self.api_keys = api_keys
-    
-    async def enrich_with_municipal_data(self, coordinates: Tuple[float, float]) -> Dict:
-        """Enrich property data with municipal databases"""
-        # Would integrate with actual municipal APIs
-        return {
-            "tax_assessment": None,
-            "building_permits": [],
-            "zoning_amendments": [],
-            "planning_applications": []
-        }
-    
-    async def get_satellite_imagery_analysis(self, coordinates: Tuple[float, float]) -> Dict:
-        """Analyze satellite imagery for lot characteristics"""
-        # Would use Google Maps, Bing Maps, or other satellite APIs
-        return {
-            "vegetation_coverage": 0.3,
-            "building_footprint": 0.2,
-            "driveway_area": 0.1,
-            "landscaping_quality": "moderate"
-        }

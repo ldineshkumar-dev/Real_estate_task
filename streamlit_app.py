@@ -29,8 +29,12 @@ try:
     from ai_zoning_system.ai_analyzer import AIPropertyAnalyzer
     from ai_zoning_system.mapping_system import OakvilleZoningMap, GeospatialAnalyzer
     from ai_zoning_system.report_generator import AdvancedReportGenerator, ReportManager
+    from ai_zoning_system.chatbot_core import ZoningChatbot
+    from ai_zoning_system.pdf_processor import ZoningDocumentProcessor
+    CHATBOT_AVAILABLE = True
 except ImportError as e:
     st.error(f"Failed to import AI system components: {e}")
+    CHATBOT_AVAILABLE = False
     st.stop()
 
 # Page configuration
@@ -46,349 +50,963 @@ st.set_page_config(
     }
 )
 
-# Custom CSS for enhanced UI
+# Custom CSS for modern professional UI
 def load_css():
     st.markdown("""
     <style>
-    /* Global Dark Theme Styles */
+    /* Import Google Fonts */
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+    
+    /* FORCE ALL TEXT TO WHITE - COMPREHENSIVE FIX */
+    *, *::before, *::after,
+    .stApp, .stApp *,
+    .main, .main *,
+    .stSidebar, .stSidebar *,
+    div, span, p, h1, h2, h3, h4, h5, h6,
+    label, input, button, a, li, ul, ol,
+    .stMarkdown, .stMarkdown *,
+    .stText, .stText *,
+    .stButton, .stButton *,
+    .stSelectbox, .stSelectbox *,
+    .stTextInput, .stTextInput *,
+    .stNumberInput, .stNumberInput *,
+    .stMetric, .stMetric *,
+    .stTabs, .stTabs *,
+    .element-container, .element-container *,
+    [data-testid], [data-testid] *,
+    .css-1d391kg, .css-1d391kg *,
+    .sidebar-content, .sidebar-content *,
+    .metric-card, .metric-card * {
+        color: #ffffff !important;
+        fill: #ffffff !important;
+    }
+    
     .stApp {
-        background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+        background: #0f0f0f !important;
         min-height: 100vh;
-        color: #e0e0e0;
+        font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
     }
     
     .main .block-container {
-        background: rgba(20, 20, 35, 0.95);
-        backdrop-filter: blur(15px);
-        border-radius: 20px;
+        background: rgba(26, 26, 26, 0.95);
+        border-radius: 12px;
         padding: 2rem;
         margin: 1rem;
-        box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
         border: 1px solid rgba(255, 255, 255, 0.1);
-        color: #e0e0e0;
+        max-width: 1200px;
+        margin-left: auto;
+        margin-right: auto;
     }
     
+    /* Simple Header Design */
     .main-header {
-        background: linear-gradient(135deg, #2c3e50 0%, #34495e 50%, #1a252f 100%);
-        color: #ecf0f1;
-        padding: 2.5rem 1rem;
-        border-radius: 20px;
+        background: rgba(26, 26, 26, 0.95);
+        color: #ffffff !important;
+        padding: 2.5rem 2rem;
+        border-radius: 12px;
         text-align: center;
         margin-bottom: 2rem;
-        box-shadow: 0 15px 50px rgba(0, 0, 0, 0.6);
-        transition: all 0.3s ease;
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
         border: 1px solid rgba(255, 255, 255, 0.1);
     }
     
-    .main-header:hover {
-        transform: translateY(-5px);
-        box-shadow: 0 20px 60px rgba(0, 0, 0, 0.8);
-    }
     
+    /* Matching Card Design */
     .metric-card {
-        background: linear-gradient(135deg, #e74c3c 0%, #c0392b 100%);
-        color: white;
-        padding: 1.5rem;
-        border-radius: 15px;
-        box-shadow: 0 10px 35px rgba(231, 76, 60, 0.4);
-        margin-bottom: 1rem;
-        transition: all 0.3s ease;
-        border: 1px solid rgba(255, 255, 255, 0.1);
+        background: rgba(26, 26, 26, 0.95) !important;
+        border: 1px solid rgba(255, 255, 255, 0.1) !important;
+        border-radius: 12px !important;
+        padding: 1.5rem !important;
+        margin-bottom: 1rem !important;
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5) !important;
+        color: #ffffff !important;
     }
     
     .metric-card:hover {
-        transform: translateY(-5px);
-        box-shadow: 0 15px 45px rgba(231, 76, 60, 0.6);
+        box-shadow: 0 6px 30px rgba(0, 0, 0, 0.7) !important;
     }
     
     .metric-card h4 {
-        color: white !important;
-        font-weight: bold;
-        margin-bottom: 0.5rem;
-        text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+        color: #ffffff !important;
+        font-weight: 600 !important;
+        font-size: 1.1rem !important;
+        margin-bottom: 0.5rem !important;
+        letter-spacing: -0.025em !important;
     }
     
+    /* Clean Status Cards */
     .success-card {
-        background: linear-gradient(135deg, #27ae60 0%, #2ecc71 100%);
-        color: white;
-        border: 1px solid rgba(255, 255, 255, 0.15);
-        border-radius: 15px;
-        padding: 1.5rem;
-        margin: 1rem 0;
-        box-shadow: 0 10px 35px rgba(39, 174, 96, 0.4);
-        transition: all 0.3s ease;
+        background: rgba(26, 26, 26, 0.95) !important;
+        color: #ffffff !important;
+        border: 1px solid rgba(34, 197, 94, 0.3) !important;
+        border-radius: 12px !important;
+        padding: 1.5rem !important;
+        margin: 1rem 0 !important;
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5) !important;
+        transition: all 0.3s ease !important;
+    }
+    
+    .success-card * {
+        color: #ffffff !important;
     }
     
     .success-card:hover {
-        transform: translateY(-3px);
-        box-shadow: 0 15px 45px rgba(39, 174, 96, 0.6);
+        transform: translateY(-2px);
+        box-shadow: 0 6px 30px rgba(0, 0, 0, 0.7) !important;
+        border-color: rgba(34, 197, 94, 0.5) !important;
     }
     
     .warning-card {
-        background: linear-gradient(135deg, #f39c12 0%, #e67e22 100%);
-        color: white;
-        border: 1px solid rgba(255, 255, 255, 0.15);
-        border-radius: 15px;
-        padding: 1.5rem;
-        margin: 1rem 0;
-        box-shadow: 0 10px 35px rgba(243, 156, 18, 0.4);
-        transition: all 0.3s ease;
+        background: rgba(26, 26, 26, 0.95) !important;
+        color: #ffffff !important;
+        border: 1px solid rgba(245, 158, 11, 0.3) !important;
+        border-radius: 12px !important;
+        padding: 1.5rem !important;
+        margin: 1rem 0 !important;
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5) !important;
+        transition: all 0.3s ease !important;
+    }
+    
+    .warning-card * {
+        color: #ffffff !important;
     }
     
     .warning-card:hover {
-        transform: translateY(-3px);
-        box-shadow: 0 15px 45px rgba(243, 156, 18, 0.6);
+        transform: translateY(-2px);
+        box-shadow: 0 6px 30px rgba(0, 0, 0, 0.7) !important;
+        border-color: rgba(245, 158, 11, 0.5) !important;
     }
     
     .error-card {
-        background: linear-gradient(135deg, #e74c3c 0%, #c0392b 100%);
-        color: white;
-        border: 1px solid rgba(255, 255, 255, 0.15);
-        border-radius: 15px;
-        padding: 1.5rem;
-        margin: 1rem 0;
-        box-shadow: 0 10px 35px rgba(231, 76, 60, 0.4);
-        transition: all 0.3s ease;
+        background: rgba(26, 26, 26, 0.95) !important;
+        color: #ffffff !important;
+        border: 1px solid rgba(239, 68, 68, 0.3) !important;
+        border-radius: 12px !important;
+        padding: 1.5rem !important;
+        margin: 1rem 0 !important;
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5) !important;
+        transition: all 0.3s ease !important;
+    }
+    
+    .error-card * {
+        color: #ffffff !important;
     }
     
     .error-card:hover {
-        transform: translateY(-3px);
-        box-shadow: 0 15px 45px rgba(231, 76, 60, 0.6);
+        transform: translateY(-2px);
+        box-shadow: 0 6px 30px rgba(0, 0, 0, 0.7) !important;
+        border-color: rgba(239, 68, 68, 0.5) !important;
     }
     
     .info-card {
-        background: linear-gradient(135deg, #3498db 0%, #2980b9 100%);
-        color: white;
-        border: 1px solid rgba(255, 255, 255, 0.15);
-        border-radius: 15px;
-        padding: 1.5rem;
-        margin: 1rem 0;
-        box-shadow: 0 10px 35px rgba(52, 152, 219, 0.4);
-        transition: all 0.3s ease;
+        background: rgba(26, 26, 26, 0.95) !important;
+        color: #ffffff !important;
+        border: 1px solid rgba(59, 130, 246, 0.3) !important;
+        border-radius: 12px !important;
+        padding: 1.5rem !important;
+        margin: 1rem 0 !important;
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5) !important;
+        transition: all 0.3s ease !important;
+    }
+    
+    .info-card * {
+        color: #ffffff !important;
     }
     
     .info-card:hover {
-        transform: translateY(-3px);
-        box-shadow: 0 15px 45px rgba(52, 152, 219, 0.6);
+        transform: translateY(-2px);
+        box-shadow: 0 6px 30px rgba(0, 0, 0, 0.7) !important;
+        border-color: rgba(59, 130, 246, 0.5) !important;
     }
     
-    /* Button Styles */
+    /* Clean AI Chatbot Card - Matching Dark Theme */
+    .ai-chat-card {
+        background: rgba(26, 26, 26, 0.95) !important;
+        border: 1px solid rgba(255, 255, 255, 0.1) !important;
+        border-radius: 12px !important;
+        padding: 1.5rem !important;
+        margin: 1.5rem 0 !important;
+        transition: all 0.3s ease !important;
+        color: #ffffff !important;
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5) !important;
+    }
+    
+    /* Ensure all text in AI chat card is white */
+    .ai-chat-card *,
+    .ai-chat-card h1, .ai-chat-card h2, .ai-chat-card h3, .ai-chat-card h4, .ai-chat-card h5, .ai-chat-card h6,
+    .ai-chat-card p, .ai-chat-card span, .ai-chat-card div, .ai-chat-card li, .ai-chat-card ul {
+        color: #ffffff !important;
+    }
+    
+    .ai-chat-card::before {
+        content: '🤖';
+        position: absolute;
+        top: 1rem;
+        right: 1rem;
+        font-size: 2rem;
+        opacity: 0.3;
+    }
+    
+    @keyframes float {
+        0%, 100% { transform: translateY(0px); }
+        50% { transform: translateY(-10px); }
+    }
+    
+    .ai-chat-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 6px 30px rgba(0, 0, 0, 0.7) !important;
+        border-color: rgba(255, 255, 255, 0.2) !important;
+    }
+    
+    /* Matching Button Styles */
     .stButton > button {
-        background: linear-gradient(135deg, #34495e 0%, #2c3e50 100%);
-        color: #ecf0f1 !important;
-        border-radius: 25px;
-        border: 1px solid rgba(255, 255, 255, 0.2);
-        padding: 0.75rem 2rem;
-        font-weight: bold;
-        font-size: 1rem;
-        transition: all 0.3s ease;
-        box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
-        text-transform: uppercase;
-        letter-spacing: 1px;
+        background: rgba(26, 26, 26, 0.95) !important;
+        color: #ffffff !important;
+        border: 1px solid rgba(255, 255, 255, 0.1) !important;
+        border-radius: 12px !important;
+        padding: 0.75rem 1.5rem !important;
+        font-weight: 500 !important;
+        font-size: 0.9rem !important;
+        transition: all 0.3s ease !important;
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5) !important;
     }
     
     .stButton > button:hover {
-        background: linear-gradient(135deg, #3498db 0%, #2980b9 100%);
-        transform: translateY(-3px);
-        box-shadow: 0 10px 30px rgba(52, 152, 219, 0.5);
-        color: white !important;
+        background: rgba(50, 50, 50, 0.95) !important;
+        box-shadow: 0 6px 30px rgba(0, 0, 0, 0.7) !important;
+        transform: translateY(-2px) !important;
     }
     
     .stButton > button:active {
-        transform: translateY(-1px);
-        box-shadow: 0 5px 15px rgba(52, 152, 219, 0.6);
+        transform: translateY(0) !important;
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.5) !important;
     }
     
-    /* Sidebar Styles */
+    /* Simple Sidebar */
     .css-1d391kg {
-        background: linear-gradient(180deg, #1a1a2e 0%, #16213e 100%);
+        background: #2a2a2a;
     }
     
     .sidebar-content {
-        background: rgba(30, 30, 45, 0.9);
-        backdrop-filter: blur(15px);
-        border-radius: 15px;
-        padding: 1.5rem;
-        margin: 0.5rem 0;
-        box-shadow: 0 10px 35px rgba(0, 0, 0, 0.5);
-        border: 1px solid rgba(255, 255, 255, 0.1);
-        transition: all 0.3s ease;
-        color: #e0e0e0;
+        background: rgba(26, 26, 26, 0.95) !important;
+        border: 1px solid rgba(255, 255, 255, 0.1) !important;
+        border-radius: 12px !important;
+        padding: 1.5rem !important;
+        margin: 0.5rem 0 !important;
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5) !important;
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
+        color: #ffffff !important;
     }
     
     .sidebar-content:hover {
-        transform: translateY(-3px);
-        box-shadow: 0 15px 45px rgba(0, 0, 0, 0.7);
+        box-shadow: 0 6px 30px rgba(0, 0, 0, 0.7) !important;
     }
     
-    /* Confidence Score Styles */
+    .sidebar-content * {
+        color: #ffffff !important;
+    }
+    
+    /* Modern Confidence Score */
     .confidence-score {
-        font-size: 2.5rem;
-        font-weight: bold;
+        font-size: 3rem;
+        font-weight: 700;
         text-align: center;
-        margin: 1.5rem 0;
-        text-shadow: 0 4px 8px rgba(0,0,0,0.5);
-        background: linear-gradient(45deg, #ecf0f1, #bdc3c7);
-        -webkit-background-clip: text;
-        -webkit-text-fill-color: transparent;
-        background-clip: text;
-        transition: all 0.3s ease;
+        margin: 2rem 0;
+        font-family: 'JetBrains Mono', monospace;
+        letter-spacing: -0.05em;
     }
     
     .confidence-high { 
-        color: #2ecc71 !important;
-        background: linear-gradient(45deg, #2ecc71, #27ae60) !important;
+        color: #059669 !important;
+        background: linear-gradient(135deg, #059669, #047857) !important;
         -webkit-background-clip: text !important;
         -webkit-text-fill-color: transparent !important;
+        text-shadow: 0 0 30px rgba(5, 150, 105, 0.3);
     }
     
     .confidence-medium { 
-        color: #f39c12 !important;
-        background: linear-gradient(45deg, #f39c12, #e67e22) !important;
+        color: #d97706 !important;
+        background: linear-gradient(135deg, #d97706, #b45309) !important;
         -webkit-background-clip: text !important;
         -webkit-text-fill-color: transparent !important;
+        text-shadow: 0 0 30px rgba(217, 119, 6, 0.3);
     }
     
     .confidence-low { 
-        color: #e74c3c !important;
-        background: linear-gradient(45deg, #e74c3c, #c0392b) !important;
+        color: #dc2626 !important;
+        background: linear-gradient(135deg, #dc2626, #b91c1c) !important;
         -webkit-background-clip: text !important;
         -webkit-text-fill-color: transparent !important;
+        text-shadow: 0 0 30px rgba(220, 38, 38, 0.3);
     }
     
-    /* Tab Styles */
+    /* Modern Tab Styles */
     .stTabs [data-baseweb="tab-list"] {
-        background: linear-gradient(90deg, #2c3e50 0%, #34495e 100%);
-        border-radius: 15px;
-        padding: 0.5rem;
-        gap: 0.5rem;
-        border: 1px solid rgba(255, 255, 255, 0.1);
+        background: white;
+        border: 1px solid #e2e8f0;
+        border-radius: 16px;
+        padding: 0.25rem;
+        gap: 0.25rem;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
     }
     
     .stTabs [data-baseweb="tab"] {
-        background: rgba(255, 255, 255, 0.1);
-        color: #ecf0f1;
-        border-radius: 10px;
-        padding: 0.75rem 1.5rem;
-        font-weight: bold;
-        transition: all 0.3s ease;
-        border: 1px solid rgba(255, 255, 255, 0.1);
+        background: rgba(26, 26, 26, 0.95) !important;
+        color: #ffffff !important;
+        border-radius: 12px !important;
+        padding: 0.75rem 1.5rem !important;
+        font-weight: 500 !important;
+        transition: all 0.3s ease !important;
+        border: 1px solid rgba(255, 255, 255, 0.1) !important;
+        font-family: 'Inter', sans-serif !important;
+        margin: 0 0.25rem !important;
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5) !important;
     }
     
     .stTabs [data-baseweb="tab"]:hover {
-        background: rgba(255, 255, 255, 0.2);
-        transform: translateY(-2px);
+        background: rgba(50, 50, 50, 0.95) !important;
+        color: #ffffff !important;
+        transform: translateY(-2px) !important;
     }
     
     .stTabs [data-baseweb="tab"][aria-selected="true"] {
-        background: linear-gradient(135deg, #3498db 0%, #2980b9 100%);
-        color: white;
-        box-shadow: 0 4px 15px rgba(52, 152, 219, 0.4);
+        background: rgba(50, 50, 50, 0.95) !important;
+        color: white !important;
+        box-shadow: 0 6px 30px rgba(0, 0, 0, 0.7) !important;
+        font-weight: 600 !important;
     }
     
-    /* Input Styles */
+    /* Modern Chat Interface */
+    .chat-message {
+        background: white;
+        border: 1px solid #e2e8f0;
+        border-radius: 16px;
+        padding: 1rem 1.5rem;
+        margin: 0.5rem 0;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    
+    .chat-message.user {
+        background: linear-gradient(135deg, #2E7D32 0%, #1B5E20 100%);
+        color: white;
+        margin-left: 2rem;
+        border-color: #3b82f6;
+    }
+    
+    .chat-message.assistant {
+        background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+        border-color: #cbd5e1;
+        margin-right: 2rem;
+    }
+    
+    .chat-input-container {
+        background: white;
+        border: 2px solid #e2e8f0;
+        border-radius: 24px;
+        padding: 0.5rem;
+        margin: 1rem 0;
+        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    
+    .chat-input-container:focus-within {
+        border-color: #3b82f6;
+        box-shadow: 0 4px 16px rgba(59, 130, 246, 0.15);
+    }
+    
+    .quick-question-btn {
+        background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%);
+        border: 1px solid #bae6fd;
+        color: #0369a1;
+        border-radius: 12px;
+        padding: 0.5rem 1rem;
+        margin: 0.25rem;
+        font-size: 0.85rem;
+        font-weight: 500;
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        cursor: pointer;
+    }
+    
+    .quick-question-btn:hover {
+        background: linear-gradient(135deg, #bae6fd 0%, #7dd3fc 100%);
+        transform: translateY(-2px);
+        box-shadow: 0 4px 12px rgba(14, 165, 233, 0.15);
+    }
+    
+    /* Modern Input Styles */
     .stTextInput > div > div > input {
-        background: rgba(30, 30, 45, 0.9);
-        border: 2px solid rgba(52, 152, 219, 0.3);
-        border-radius: 10px;
-        padding: 0.75rem;
-        transition: all 0.3s ease;
-        color: #ecf0f1;
+        background: white;
+        border: 2px solid #e2e8f0;
+        border-radius: 12px;
+        padding: 0.75rem 1rem;
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        color: #1e293b;
+        font-family: 'Inter', sans-serif;
+        font-size: 0.95rem;
     }
     
     .stTextInput > div > div > input:focus {
-        border-color: #3498db;
-        box-shadow: 0 0 20px rgba(52, 152, 219, 0.4);
-        background: rgba(30, 30, 45, 1);
+        border-color: #3b82f6;
+        box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+        outline: none;
     }
     
     .stTextInput > div > div > input::placeholder {
-        color: #95a5a6;
+        color: #9E9E9E;
     }
     
-    /* Metric Styles */
+    .stSelectbox > div > div {
+        background: white;
+        border: 2px solid #e2e8f0;
+        border-radius: 12px;
+        font-family: 'Inter', sans-serif;
+    }
+    
+    .stNumberInput > div > div > input {
+        background: white;
+        border: 2px solid #e2e8f0;
+        border-radius: 12px;
+        color: #1e293b;
+        font-family: 'JetBrains Mono', monospace;
+    }
+    
+    /* Modern Metric Styles */
     .css-1xarl3l {
-        background: linear-gradient(135deg, #34495e 0%, #2c3e50 100%);
-        color: #ecf0f1;
-        padding: 1rem;
-        border-radius: 10px;
-        box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
-        transition: all 0.3s ease;
-        border: 1px solid rgba(255, 255, 255, 0.1);
+        background: white;
+        border: 1px solid #e2e8f0;
+        border-radius: 16px;
+        padding: 1.5rem;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        color: #1e293b;
     }
     
     .css-1xarl3l:hover {
-        transform: translateY(-3px);
-        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+        transform: translateY(-2px);
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+        border-color: #3b82f6;
     }
     
-    /* Progress Bar Styles */
+    /* Modern Progress Bar */
     .stProgress > div > div > div > div {
-        background: linear-gradient(90deg, #3498db 0%, #2980b9 100%);
-        border-radius: 10px;
+        background: linear-gradient(90deg, #3b82f6 0%, #1d4ed8 100%);
+        border-radius: 8px;
+        box-shadow: 0 2px 8px rgba(59, 130, 246, 0.2);
     }
     
-    /* Dataframe Styles */
+    /* Modern Dataframe */
     .stDataFrame {
-        background: rgba(30, 30, 45, 0.95);
-        border-radius: 15px;
-        box-shadow: 0 10px 35px rgba(0, 0, 0, 0.5);
-        border: 1px solid rgba(255, 255, 255, 0.1);
-        color: #e0e0e0;
+        background: white;
+        border: 1px solid #e2e8f0;
+        border-radius: 16px;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+        overflow: hidden;
     }
     
     .stDataFrame th {
-        background: rgba(52, 152, 219, 0.2) !important;
-        color: #ecf0f1 !important;
+        background: rgba(30, 41, 59, 0.9) !important;
+        color: #f8fafc !important;
+        font-weight: 600;
+        border-bottom: 2px solid rgba(71, 85, 105, 0.5) !important;
     }
     
     .stDataFrame td {
-        background: rgba(30, 30, 45, 0.9) !important;
-        color: #e0e0e0 !important;
+        background: rgba(51, 65, 85, 0.6) !important;
+        color: #e2e8f0 !important;
+        border-bottom: 1px solid rgba(71, 85, 105, 0.3) !important;
     }
     
-    /* Expander Styles */
+    .stDataFrame tr:hover td {
+        background: rgba(71, 85, 105, 0.4) !important;
+    }
+    
+    /* Modern Expander */
     .streamlit-expanderHeader {
-        background: linear-gradient(90deg, #34495e 0%, #2c3e50 100%);
-        color: #ecf0f1 !important;
-        border-radius: 10px;
-        font-weight: bold;
-        border: 1px solid rgba(255, 255, 255, 0.1);
+        background: white;
+        color: #1e293b !important;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        font-weight: 600;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
     }
     
     .streamlit-expanderContent {
-        background: rgba(30, 30, 45, 0.95);
-        border-radius: 0 0 10px 10px;
-        border: 1px solid rgba(255, 255, 255, 0.1);
-        color: #e0e0e0;
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-top: none;
+        border-radius: 0 0 12px 12px;
+        color: #374151;
     }
     
-    /* Alert Styles */
+    /* Modern Alert Styles */
     .stAlert {
-        border-radius: 15px;
-        border: 1px solid rgba(255, 255, 255, 0.1);
-        box-shadow: 0 10px 35px rgba(0, 0, 0, 0.4);
-        backdrop-filter: blur(10px);
+        border-radius: 16px;
+        border: 1px solid #e2e8f0;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+        backdrop-filter: blur(8px);
     }
     
-    /* Text and Label Styles */
-    .stMarkdown, .stText, p, span, div {
-        color: #e0e0e0 !important;
+    /* ABSOLUTE TEXT VISIBILITY - OVERRIDE EVERYTHING */
+    .stMarkdown, .stMarkdown *, 
+    .stText, .stText *, 
+    p, span, div, h1, h2, h3, h4, h5, h6,
+    .stMarkdown h1, .stMarkdown h2, .stMarkdown h3, .stMarkdown h4, .stMarkdown h5, .stMarkdown h6,
+    [data-testid="stMarkdownContainer"], [data-testid="stMarkdownContainer"] *,
+    .element-container, .element-container *,
+    .block-container, .block-container * {
+        color: #ffffff !important;
+        font-family: 'Inter', sans-serif !important;
+        line-height: 1.6 !important;
+        font-weight: inherit !important;
+        letter-spacing: inherit !important;
     }
     
-    h1, h2, h3, h4, h5, h6 {
-        color: #ecf0f1 !important;
+    /* FORCE HEADERS TO BE WHITE */
+    h1, h2, h3, h4, h5, h6,
+    .stMarkdown h1, .stMarkdown h2, .stMarkdown h3, .stMarkdown h4, .stMarkdown h5, .stMarkdown h6 {
+        color: #ffffff !important;
+        font-weight: 600 !important;
+        letter-spacing: -0.025em !important;
     }
     
     .stSelectbox label, .stTextInput label, .stNumberInput label, .stCheckbox label {
-        color: #bdc3c7 !important;
+        color: #ffffff !important;
+        font-weight: 500;
+        font-size: 0.95rem;
     }
     
-    /* Custom Animation */
+    /* Loading Spinner */
+    .stSpinner > div {
+        border-top-color: #3b82f6 !important;
+    }
+    
+    /* Chat Input Specific */
+    .stChatInput > div {
+        border-radius: 24px;
+        border: 2px solid #e2e8f0;
+        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
+    }
+    
+    .stChatInput > div:focus-within {
+        border-color: #3b82f6;
+        box-shadow: 0 4px 16px rgba(59, 130, 246, 0.15);
+    }
+    
+    /* Responsive Design */
+    @media (max-width: 768px) {
+        .main .block-container {
+            padding: 1rem;
+            margin: 0.25rem;
+        }
+        
+        .main-header {
+            padding: 2rem 1rem;
+        }
+        
+        .main-header h1 {
+            font-size: 2rem !important;
+        }
+        
+        .main-header div[style*="gap: 3rem"] {
+            gap: 1rem !important;
+            flex-direction: column;
+        }
+        
+        .confidence-score {
+            font-size: 2rem !important;
+        }
+        
+        .metric-card {
+            margin-bottom: 0.5rem;
+        }
+    }
+    
+    @media (max-width: 480px) {
+        .main-header h1 {
+            font-size: 1.75rem !important;
+        }
+        
+        .sidebar-content {
+            padding: 1rem;
+        }
+        
+        .ai-chat-card {
+            padding: 1.5rem;
+        }
+    }
+    
+    /* Performance Optimizations */
+    * {
+        box-sizing: border-box;
+    }
+    
+    .stApp {
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+        text-rendering: optimizeLegibility;
+    }
+    
+    /* Clean Text Styling */
+    h1, h2, h3, h4, h5, h6 {
+        color: #1e293b !important;
+        font-weight: 600 !important;
+        letter-spacing: -0.025em !important;
+    }
+    
+    p, div, span, label {
+        color: #ffffff !important;
+        line-height: 1.6 !important;
+    }
+    
+    .stMarkdown, .stText {
+        color: #ffffff !important;
+    }
+    
+    .stSelectbox label, .stTextInput label, .stSlider label {
+        color: #ffffff !important;
+        font-weight: 500 !important;
+    }
+    
+    .stTab {
+        color: #ffffff !important;
+    }
+    
+    .stMetric label {
+        color: #ffffff !important;
+        font-weight: 500 !important;
+    }
+    
+    .stMetric div[data-testid="metric-container"] > div:first-child {
+        color: #ffffff !important;
+        font-weight: 700 !important;
+    }
+    
+    /* Fixed Input Fields - No Overlapping */
+    .stTextInput > div > div > input {
+        background: rgba(26, 26, 26, 0.95) !important;
+        border: 1px solid rgba(255, 255, 255, 0.1) !important;
+        color: #ffffff !important;
+        border-radius: 12px !important;
+        padding: 0.75rem !important;
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5) !important;
+        font-size: 16px !important;
+        line-height: 1.5 !important;
+        height: auto !important;
+        min-height: 48px !important;
+        z-index: 1 !important;
+        position: relative !important;
+    }
+    
+    .stTextInput > div > div > input:focus {
+        border-color: rgba(255, 255, 255, 0.3) !important;
+        outline: none !important;
+        box-shadow: 0 6px 30px rgba(0, 0, 0, 0.7) !important;
+    }
+    
+    .stTextInput > div {
+        margin-bottom: 1.5rem !important;
+        padding-bottom: 0.5rem !important;
+    }
+    
+    .stTextInput label {
+        color: #ffffff !important;
+        font-weight: 500 !important;
+        margin-bottom: 0.75rem !important;
+        display: block !important;
+        z-index: 2 !important;
+        position: relative !important;
+        padding-bottom: 0.25rem !important;
+    }
+    
+    .stSelectbox > div > div {
+        background: rgba(26, 26, 26, 0.95) !important;
+        border: 1px solid rgba(255, 255, 255, 0.1) !important;
+        color: #ffffff !important;
+        border-radius: 12px !important;
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5) !important;
+        min-height: 48px !important;
+        margin-bottom: 1.5rem !important;
+        padding-bottom: 0.5rem !important;
+    }
+    
+    .stSelectbox label {
+        color: #ffffff !important;
+        font-weight: 500 !important;
+        margin-bottom: 0.75rem !important;
+        display: block !important;
+        z-index: 2 !important;
+        position: relative !important;
+        padding-bottom: 0.25rem !important;
+    }
+    
+    .stNumberInput > div > div > input {
+        background: rgba(26, 26, 26, 0.95) !important;
+        border: 1px solid rgba(255, 255, 255, 0.1) !important;
+        color: #ffffff !important;
+        border-radius: 12px !important;
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5) !important;
+        min-height: 48px !important;
+    }
+    
+    .stNumberInput > div {
+        margin-bottom: 1.5rem !important;
+        padding-bottom: 0.5rem !important;
+    }
+    
+    .stNumberInput label {
+        color: #ffffff !important;
+        font-weight: 500 !important;
+        margin-bottom: 0.75rem !important;
+        display: block !important;
+        position: relative !important;
+        padding-bottom: 0.25rem !important;
+    }
+    
+    /* Fix overlapping elements and options */
+    .element-container {
+        margin-bottom: 1.5rem !important;
+        padding-bottom: 0.5rem !important;
+        position: relative !important;
+        z-index: 1 !important;
+    }
+    
+    .stSlider > div {
+        margin-bottom: 1.5rem !important;
+        padding-bottom: 0.5rem !important;
+    }
+    
+    .stSlider label {
+        color: #ffffff !important;
+        font-weight: 500 !important;
+        margin-bottom: 0.75rem !important;
+        display: block !important;
+        position: relative !important;
+        padding-bottom: 0.25rem !important;
+    }
+    
+    .stCheckbox > div {
+        margin-bottom: 1rem !important;
+        padding-bottom: 0.25rem !important;
+    }
+    
+    .stCheckbox label {
+        color: #ffffff !important;
+        font-weight: 500 !important;
+        position: relative !important;
+        padding-bottom: 0.25rem !important;
+    }
+    
+    /* Matching Sidebar Theme */
+    .stSidebar {
+        background: #0f0f0f !important;
+    }
+    
+    .stSidebar * {
+        color: #ffffff !important;
+    }
+    
+    .stSidebar .stMarkdown, .stSidebar .stText, .stSidebar p, .stSidebar div, .stSidebar span, .stSidebar label {
+        color: #ffffff !important;
+    }
+    
+    .stSidebar .element-container {
+        color: #ffffff !important;
+        background: transparent !important;
+    }
+    
+    .stSidebar [data-testid="stSidebarContent"] {
+        background: #0f0f0f !important;
+    }
+    
+    /* Fix plot and chart colors for visibility */
+    .js-plotly-plot .plotly .main-svg {
+        background: rgba(26, 26, 26, 0.95) !important;
+    }
+    
+    /* Plotly chart text and elements - Force white text */
+    .js-plotly-plot .plotly text,
+    .js-plotly-plot .plotly .xtick text,
+    .js-plotly-plot .plotly .ytick text,
+    .js-plotly-plot .plotly .gtitle text,
+    .js-plotly-plot .plotly .xtitle text,
+    .js-plotly-plot .plotly .ytitle text,
+    .js-plotly-plot .plotly .legendtext text,
+    .js-plotly-plot .plotly .infolayer text {
+        fill: #ffffff !important;
+        color: #ffffff !important;
+        font-family: 'Inter', sans-serif !important;
+    }
+    
+    /* Chart backgrounds */
+    .js-plotly-plot .plotly .bg,
+    .js-plotly-plot .plotly .plot .bg {
+        fill: rgba(26, 26, 26, 0.95) !important;
+    }
+    
+    /* Grid lines - make them visible but subtle */
+    .js-plotly-plot .plotly .gridlayer .xgrid,
+    .js-plotly-plot .plotly .gridlayer .ygrid {
+        stroke: rgba(255, 255, 255, 0.2) !important;
+        stroke-width: 1px !important;
+    }
+    
+    /* Chart borders and axes */
+    .js-plotly-plot .plotly .xlines-above line,
+    .js-plotly-plot .plotly .ylines-above line,
+    .js-plotly-plot .plotly .xlines-below line,
+    .js-plotly-plot .plotly .ylines-below line {
+        stroke: rgba(255, 255, 255, 0.4) !important;
+        stroke-width: 2px !important;
+    }
+    
+    /* Legend styling */
+    .js-plotly-plot .plotly .legend {
+        fill: rgba(26, 26, 26, 0.9) !important;
+        stroke: rgba(255, 255, 255, 0.2) !important;
+    }
+    
+    /* Trace colors - make them more vibrant */
+    .js-plotly-plot .plotly .trace {
+        stroke-width: 3px !important;
+    }
+    
+    /* Bar chart fills - use bright colors */
+    .js-plotly-plot .plotly .bars .bar {
+        fill-opacity: 0.8 !important;
+    }
+    
+    /* Scatter plot points */
+    .js-plotly-plot .plotly .scatterlayer .trace .points .point {
+        stroke-width: 2px !important;
+        stroke: #ffffff !important;
+    }
+    
+    /* Fix Altair/Vega-Lite charts */
+    .vega-embed .vega-actions a {
+        color: #ffffff !important;
+        background: rgba(26, 26, 26, 0.95) !important;
+    }
+    
+    /* Fix matplotlib/seaborn embedded charts */
+    .stPlotlyChart div,
+    .stPyplot div {
+        background: rgba(26, 26, 26, 0.95) !important;
+        border-radius: 12px !important;
+        padding: 1rem !important;
+        border: 1px solid rgba(255, 255, 255, 0.1) !important;
+    }
+    
+    /* Hide unwanted keyboard text elements */
+    [aria-label*="keyboard_double_arrow_right"],
+    [title*="keyboard_double_arrow_right"],
+    [data-testid*="keyboard"],
+    .stMarkdown:has-text("keyboard_double_arrow_right"),
+    .stMarkdown:has-text("keyboard down") {
+        display: none !important;
+        visibility: hidden !important;
+    }
+    
+    /* Hide elements containing keyboard text */
+    *:contains("keyboard_double_arrow_right"),
+    *:contains("keyboard down") {
+        display: none !important;
+    }
+    
+    /* Fix icons visibility - make them darker for better contrast */
+    .stToolbar [data-testid] svg,
+    .stHeader [data-testid] svg,
+    [data-testid="stToolbar"] svg,
+    [data-testid="stDeployButton"] svg,
+    [data-testid="stDecoration"] svg,
+    [data-testid="stStatusWidget"] svg,
+    button svg,
+    .stActionButton svg {
+        fill: #333333 !important;
+        color: #333333 !important;
+        stroke: #333333 !important;
+        opacity: 0.8 !important;
+    }
+    
+    /* Streamlit app header icons - darker for visibility */
+    header[data-testid="stHeader"] button svg,
+    header[data-testid="stHeader"] [role="button"] svg {
+        fill: #333333 !important;
+        color: #333333 !important;
+        opacity: 0.8 !important;
+    }
+    
+    /* Deploy button specific styling */
+    [data-testid="stDeployButton"] svg,
+    button[title*="Deploy"] svg,
+    button[aria-label*="Deploy"] svg {
+        fill: #444444 !important;
+        color: #444444 !important;
+        stroke: #444444 !important;
+        opacity: 0.9 !important;
+    }
+    
+    /* Stop button specific styling */
+    button[title*="Stop"] svg,
+    button[aria-label*="Stop"] svg,
+    [data-testid*="stop"] svg {
+        fill: #444444 !important;
+        color: #444444 !important;
+        stroke: #444444 !important;
+        opacity: 0.9 !important;
+    }
+    
+    /* Toolbar icons */
+    [data-testid="stToolbar"] button,
+    [data-testid="stToolbar"] [role="button"] {
+        color: #333333 !important;
+    }
+    
+    [data-testid="stToolbar"] button svg,
+    [data-testid="stToolbar"] [role="button"] svg {
+        fill: #333333 !important;
+        stroke: #333333 !important;
+        opacity: 0.8 !important;
+    }
+    
+    /* Sidebar menu icons */
+    .stSidebar button svg,
+    .stSidebar [role="button"] svg {
+        fill: #ffffff !important;
+        color: #ffffff !important;
+    }
+    
+    /* File uploader icons */
+    [data-testid="stFileUploader"] svg,
+    .stFileUploader svg {
+        fill: #ffffff !important;
+        color: #ffffff !important;
+    }
+    
+    /* Download button icons */
+    [data-testid="stDownloadButton"] svg,
+    .stDownloadButton svg {
+        fill: #ffffff !important;
+        color: #ffffff !important;
+    }
+    
+    /* Status indicators and notifications */
+    [data-testid="stNotification"] svg,
+    [data-testid="stAlert"] svg,
+    .stSuccess svg,
+    .stError svg,
+    .stWarning svg,
+    .stInfo svg {
+        fill: #ffffff !important;
+        color: #ffffff !important;
+    }
+    
+    /* Custom Animations */
     @keyframes fadeInUp {
         from {
             opacity: 0;
-            transform: translateY(30px);
+            transform: translateY(20px);
         }
         to {
             opacity: 1;
@@ -396,29 +1014,119 @@ def load_css():
         }
     }
     
-    .main .block-container {
-        animation: fadeInUp 0.6s ease-out;
+    @keyframes slideIn {
+        from {
+            opacity: 0;
+            transform: translateX(-20px);
+        }
+        to {
+            opacity: 1;
+            transform: translateX(0);
+        }
     }
     
-    /* Custom Scrollbar */
+    .main .block-container {
+        animation: fadeInUp 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    
+    .sidebar-content {
+        animation: slideIn 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    
+    /* Cosmic Scrollbar */
     ::-webkit-scrollbar {
-        width: 12px;
+        width: 10px;
+        height: 10px;
     }
     
     ::-webkit-scrollbar-track {
-        background: rgba(0, 0, 0, 0.3);
-        border-radius: 10px;
+        background: rgba(15, 12, 26, 0.5);
+        border-radius: 6px;
     }
     
     ::-webkit-scrollbar-thumb {
-        background: linear-gradient(135deg, #34495e 0%, #2c3e50 100%);
-        border-radius: 10px;
+        background: linear-gradient(135deg, rgba(139, 92, 246, 0.8) 0%, rgba(236, 72, 153, 0.8) 100%);
+        border-radius: 4px;
+        transition: all 0.3s ease;
     }
     
     ::-webkit-scrollbar-thumb:hover {
-        background: linear-gradient(135deg, #3498db 0%, #2980b9 100%);
+        background: linear-gradient(135deg, #2E7D32 0%, #1B5E20 100%);
+    }
+    
+    /* Focus Management */
+    .stApp *:focus {
+        outline: 2px solid #3b82f6;
+        outline-offset: 2px;
+        border-radius: 4px;
+    }
+    
+    /* Loading States */
+    .stSpinner {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        padding: 2rem;
+    }
+    
+    /* Print Styles */
+    @media print {
+        .stSidebar {
+            display: none !important;
+        }
+        
+        .main-header {
+            box-shadow: none !important;
+            background: #3b82f6 !important;
+        }
+        
+        .stApp {
+            background: white !important;
+        }
+    }
+    
+    /* FINAL OVERRIDE - FORCE ALL TEXT WHITE */
+    body, html, * {
+        color: #ffffff !important;
+    }
+    
+    .stApp *, .main *, .element-container *, .block-container *, 
+    .stMarkdown *, .stText *, .css-1d391kg *, .stSidebar * {
+        color: #ffffff !important;
+    }
+    
+    h1, h2, h3, h4, h5, h6, p, span, div, label, a, li {
+        color: #ffffff !important;
     }
     </style>
+    """, unsafe_allow_html=True)
+    
+    # Additional JavaScript to hide keyboard text elements
+    st.markdown("""
+    <script>
+    // Hide keyboard text elements
+    function hideKeyboardText() {
+        // Find and hide elements containing keyboard text
+        const elements = document.querySelectorAll('*');
+        elements.forEach(el => {
+            if (el.textContent && (
+                el.textContent.includes('keyboard_double_arrow_right') ||
+                el.textContent.includes('keyboard down')
+            )) {
+                el.style.display = 'none';
+                el.style.visibility = 'hidden';
+            }
+        });
+    }
+    
+    // Run on page load and periodically
+    document.addEventListener('DOMContentLoaded', hideKeyboardText);
+    setInterval(hideKeyboardText, 1000);
+    
+    // Observer for dynamic content
+    const observer = new MutationObserver(hideKeyboardText);
+    observer.observe(document.body, { childList: true, subtree: true });
+    </script>
     """, unsafe_allow_html=True)
 
 # Initialize session state
@@ -436,30 +1144,57 @@ def initialize_session_state():
         st.session_state.mapping_system = OakvilleZoningMap()
     if 'report_manager' not in st.session_state:
         st.session_state.report_manager = ReportManager("reports")
+    
+    # Initialize chatbot components
+    if CHATBOT_AVAILABLE:
+        if 'chatbot' not in st.session_state:
+            st.session_state.chatbot = ZoningChatbot(st.session_state.database, st.session_state.analyzer)
+        if 'pdf_processor' not in st.session_state:
+            st.session_state.pdf_processor = ZoningDocumentProcessor("data")
+        if 'chat_history' not in st.session_state:
+            st.session_state.chat_history = []
+        if 'chat_session_id' not in st.session_state:
+            st.session_state.chat_session_id = None
+        if 'documents_processed' not in st.session_state:
+            st.session_state.documents_processed = False
 
 # Application header
 def render_header():
     st.markdown("""
     <div class="main-header">
-        <div style="display: flex; align-items: center; justify-content: center; margin-bottom: 1rem;">
-            <div style="font-size: 3rem; margin-right: 1rem;">🏠</div>
+        <div style="display: flex; align-items: center; justify-content: center; margin-bottom: 1.5rem; position: relative; z-index: 2;">
+            <div style="background: rgba(255,255,255,0.15); border-radius: 20px; padding: 1rem; margin-right: 1.5rem; backdrop-filter: blur(10px);">
+                <div style="font-size: 3.5rem;">🏠</div>
+            </div>
             <div>
-                <h1 style="margin: 0; font-size: 2.5rem; text-shadow: 0 4px 8px rgba(0,0,0,0.3);">
+                <h1 style="margin: 0; font-size: 3rem; font-weight: 700; letter-spacing: -0.02em; text-shadow: 0 2px 12px rgba(0,0,0,0.1); color: #ffffff !important;">
                     AI-Powered Zoning Calculator
                 </h1>
-                <h3 style="margin: 0.5rem 0 0 0; font-size: 1.3rem; opacity: 0.9;">
-                    Town of Oakville Real Estate Analysis
+                <h3 style="margin: 0.75rem 0 0 0; font-size: 1.2rem; opacity: 0.95; font-weight: 400; color: #ffffff !important;">
+                    Town of Oakville • Real Estate Analysis & AI Assistant
                 </h3>
             </div>
         </div>
-        <p style="font-size: 1.1rem; opacity: 0.95; margin: 0;">
-            ✨ Advanced AI-driven property zoning compliance and analysis system ✨
+        <p style="font-size: 1.1rem; opacity: 0.9; margin: 0; font-weight: 300; position: relative; z-index: 2; color: #ffffff !important;">
+            Advanced AI-driven property zoning compliance and intelligent assistance system
         </p>
-        <div style="margin-top: 1rem; display: flex; justify-content: center; gap: 2rem; opacity: 0.9;">
-            <span>🤖 AI-Powered</span>
-            <span>📊 Real-time Analysis</span>
-            <span>🗺️ Interactive Maps</span>
-            <span>📄 Professional Reports</span>
+        <div style="margin-top: 2rem; display: flex; justify-content: center; gap: 3rem; opacity: 0.95; position: relative; z-index: 2;">
+            <div style="display: flex; align-items: center; gap: 0.5rem; background: rgba(255,255,255,0.1); padding: 0.75rem 1.25rem; border-radius: 12px; backdrop-filter: blur(5px);">
+                <span style="font-size: 1.2rem;">🤖</span>
+                <span style="font-weight: 500; color: #ffffff !important;">AI Assistant</span>
+            </div>
+            <div style="display: flex; align-items: center; gap: 0.5rem; background: rgba(255,255,255,0.1); padding: 0.75rem 1.25rem; border-radius: 12px; backdrop-filter: blur(5px);">
+                <span style="font-size: 1.2rem;">📊</span>
+                <span style="font-weight: 500; color: #ffffff !important;">Real-time Analysis</span>
+            </div>
+            <div style="display: flex; align-items: center; gap: 0.5rem; background: rgba(255,255,255,0.1); padding: 0.75rem 1.25rem; border-radius: 12px; backdrop-filter: blur(5px);">
+                <span style="font-size: 1.2rem;">🗺️</span>
+                <span style="font-weight: 500; color: #ffffff !important;">Interactive Maps</span>
+            </div>
+            <div style="display: flex; align-items: center; gap: 0.5rem; background: rgba(255,255,255,0.1); padding: 0.75rem 1.25rem; border-radius: 12px; backdrop-filter: blur(5px);">
+                <span style="font-size: 1.2rem;">📄</span>
+                <span style="font-weight: 500; color: #ffffff !important;">Smart Reports</span>
+            </div>
         </div>
     </div>
     """, unsafe_allow_html=True)
@@ -467,93 +1202,65 @@ def render_header():
 # Sidebar navigation
 def render_sidebar():
     with st.sidebar:
-        # Custom sidebar header
+        # Modern sidebar header
         st.markdown("""
-        <div style="background: linear-gradient(135deg, #2c3e50 0%, #34495e 100%); 
-                    color: #ecf0f1; 
-                    padding: 1rem; 
-                    border-radius: 15px; 
+        <div style="background: linear-gradient(135deg, #3b82f6 0%, #1e40af 100%); 
+                    color: #ffffff; 
+                    padding: 2rem 1rem; 
+                    border-radius: 12px; 
                     text-align: center; 
-                    margin-bottom: 1rem;
-                    box-shadow: 0 10px 35px rgba(0, 0, 0, 0.5);
-                    border: 1px solid rgba(255, 255, 255, 0.1);">
-            <h2 style="margin: 0; color: #ecf0f1;">🏠 Navigation</h2>
-            <p style="margin: 0.5rem 0 0 0; opacity: 0.9; color: #bdc3c7;">AI Zoning Calculator</p>
+                    margin-bottom: 1.5rem;
+                    box-shadow: 0 4px 20px rgba(59, 130, 246, 0.3);
+                    border: 1px solid rgba(59, 130, 246, 0.3);">
+            <div>
+                <div style="background: rgba(255,255,255,0.1); border-radius: 12px; padding: 0.75rem; display: inline-block; margin-bottom: 1rem;">
+                    <span style="font-size: 2rem;">🏠</span>
+                </div>
+                </div>
+                <h2 style="margin: 0; color: white; font-weight: 600; font-size: 1.2rem;">Navigation</h2>
+                <p style="margin: 0.5rem 0 0 0; opacity: 0.9; color: rgba(255,255,255,0.9); font-size: 0.9rem;">AI Zoning Calculator</p>
+            </div>
         </div>
         """, unsafe_allow_html=True)
         
         selected = option_menu(
             menu_title=None,
-            options=["Property Analysis", "Interactive Map", "Batch Analysis", "Reports", "About"],
-            icons=["house-fill", "map", "grid-3x3", "file-text", "info-circle-fill"],
-            menu_icon="cast",
+            options=["Property Analysis", "Interactive Map", "AI Assistant", "Reports", "About"],
+            icons=[None, None, None, None, None],
+            menu_icon=None,
             default_index=0,
             styles={
                 "container": {
                     "padding": "0!important", 
-                    "background": "linear-gradient(180deg, rgba(20, 20, 35, 0.8) 0%, rgba(30, 30, 45, 0.8) 100%)",
-                    "border-radius": "15px",
-                    "border": "1px solid rgba(255, 255, 255, 0.1)"
+                    "background": "rgba(30, 41, 59, 0.9)",
+                    "border-radius": "12px",
+                    "border": "1px solid rgba(59, 130, 246, 0.2)",
+                    "backdrop-filter": "blur(15px)",
+                    "box-shadow": "0 4px 20px rgba(59, 130, 246, 0.1)"
                 },
-                "icon": {"color": "#3498db", "font-size": "20px"},
+                "icon": {"color": "#3b82f6", "font-size": "16px"},
                 "nav-link": {
-                    "font-size": "16px",
+                    "font-size": "14px",
                     "text-align": "left",
                     "margin": "2px",
                     "padding": "12px 16px",
-                    "border-radius": "10px",
-                    "color": "#e0e0e0",
-                    "background": "rgba(30, 30, 45, 0.7)",
+                    "border-radius": "8px",
+                    "color": "#e2e8f0",
+                    "background": "rgba(59, 130, 246, 0.1)",
                     "transition": "all 0.3s ease",
-                    "border": "1px solid rgba(255, 255, 255, 0.05)",
-                    "--hover-color": "rgba(52, 152, 219, 0.2)"
+                    "border": "1px solid rgba(59, 130, 246, 0.2)",
+                    "font-weight": "500"
                 },
                 "nav-link-selected": {
-                    "background": "linear-gradient(135deg, #3498db 0%, #2980b9 100%)",
-                    "color": "white",
-                    "font-weight": "bold",
-                    "box-shadow": "0 6px 20px rgba(52, 152, 219, 0.4)"
+                    "background": "linear-gradient(135deg, #3b82f6 0%, #1e40af 100%)",
+                    "color": "#ffffff",
+                    "font-weight": "600",
+                    "border": "1px solid rgba(59, 130, 246, 0.4)",
+                    "box-shadow": "0 4px 15px rgba(59, 130, 246, 0.3)"
                 },
             }
         )
         
-        # System status with new design
-        st.markdown("""
-        <div class="sidebar-content">
-            <h3 style="color: #3498db; margin-bottom: 1rem; text-align: center;">
-                ⚡ System Status
-            </h3>
-        </div>
-        """, unsafe_allow_html=True)
-        
-        col1, col2 = st.columns(2)
-        with col1:
-            st.markdown("""
-            <div style="background: linear-gradient(135deg, #28a745 0%, #20c997 100%);
-                        color: white;
-                        padding: 1rem;
-                        border-radius: 10px;
-                        text-align: center;
-                        margin-bottom: 0.5rem;
-                        box-shadow: 0 4px 15px rgba(40, 167, 69, 0.3);">
-                <div style="font-size: 1.2rem; font-weight: bold;">Database</div>
-                <div style="font-size: 0.9rem; opacity: 0.9;">✅ Active</div>
-            </div>
-            """, unsafe_allow_html=True)
-            
-        with col2:
-            st.markdown("""
-            <div style="background: linear-gradient(135deg, #17a2b8 0%, #138496 100%);
-                        color: white;
-                        padding: 1rem;
-                        border-radius: 10px;
-                        text-align: center;
-                        margin-bottom: 0.5rem;
-                        box-shadow: 0 4px 15px rgba(23, 162, 184, 0.3);">
-                <div style="font-size: 1.2rem; font-weight: bold;">AI Engine</div>
-                <div style="font-size: 0.9rem; opacity: 0.9;">✅ Ready</div>
-            </div>
-            """, unsafe_allow_html=True)
         
         # Recent analysis count with enhanced design
         if st.session_state.analysis_history:
@@ -561,26 +1268,27 @@ def render_sidebar():
                                 if a.get('timestamp', '').startswith(datetime.now().strftime('%Y-%m-%d'))])
             
             st.markdown(f"""
-            <div style="background: linear-gradient(135deg, #ffc107 0%, #fd7e14 100%);
-                        color: white;
+            <div style="background: #1a365d;
+                        color: #ffffff;
                         padding: 1rem;
-                        border-radius: 10px;
+                        border-radius: 12px;
                         text-align: center;
                         margin-top: 1rem;
-                        box-shadow: 0 4px 15px rgba(255, 193, 7, 0.3);">
-                <div style="font-size: 1.2rem; font-weight: bold;">Today's Analysis</div>
-                <div style="font-size: 1.5rem; font-weight: bold; margin: 0.5rem 0;">
+                        box-shadow: 0 4px 20px rgba(26, 54, 93, 0.3);
+                        border: 1px solid #2d5aa0;">
+                <div style="font-size: 1.2rem; font-weight: bold; color: #ffffff !important;">Today's Analysis</div>
+                <div style="font-size: 1.5rem; font-weight: bold; margin: 0.5rem 0; color: #ffffff !important;">
                     {analyses_today}
                 </div>
-                <div style="font-size: 0.9rem; opacity: 0.9;">Properties Analyzed</div>
+                <div style="font-size: 0.9rem; opacity: 0.9; color: #ffffff !important;">Properties Analyzed</div>
             </div>
             """, unsafe_allow_html=True)
         
         # Quick tips section
         st.markdown("""
         <div class="sidebar-content" style="margin-top: 1rem;">
-            <h4 style="color: #667eea; margin-bottom: 0.5rem;">💡 Quick Tips</h4>
-            <ul style="font-size: 0.9rem; color: #666;">
+            <h4 style="color: #ffffff; margin-bottom: 0.5rem;">💡 Quick Tips</h4>
+            <ul style="font-size: 0.9rem; color: #ffffff;">
                 <li>Enter full addresses for best results</li>
                 <li>Include postal codes when possible</li>
                 <li>Use the map to explore zones visually</li>
@@ -606,58 +1314,27 @@ def render_property_analysis_page():
             help="Enter the full address including street name, city, and postal code if available"
         )
         
-        # Advanced options
-        with st.expander("Advanced Options"):
-            col_a, col_b = st.columns(2)
-            with col_a:
-                custom_lat = st.number_input("Latitude (optional)", value=0.0, format="%.6f")
-                custom_lng = st.number_input("Longitude (optional)", value=0.0, format="%.6f")
-            with col_b:
-                analysis_depth = st.selectbox(
-                    "Analysis Depth",
-                    ["Standard", "Comprehensive", "Expert"],
-                    index=1,
-                    help="Choose the depth of analysis for the property"
-                )
-                include_visualizations = st.checkbox("Include Visualizations", value=True)
+        # Set default values for analysis options
+        custom_lat = 0.0
+        custom_lng = 0.0
+        analysis_depth = "Comprehensive"
+        include_visualizations = True
     
     with col2:
+        
+        # Sample addresses with matching styling
         st.markdown("""
-        <div style="background: linear-gradient(135deg, #2c3e50 0%, #34495e 100%);
-                    color: #ecf0f1;
+        <div style="background: rgba(26, 26, 26, 0.95);
                     padding: 1.5rem;
-                    border-radius: 15px;
-                    margin-bottom: 1rem;
-                    box-shadow: 0 10px 35px rgba(0, 0, 0, 0.5);
+                    border-radius: 12px;
+                    margin-top: 1rem;
+                    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
                     border: 1px solid rgba(255, 255, 255, 0.1);">
-            <h3 style="margin: 0 0 1rem 0; color: #ecf0f1; text-align: center;">⚡ Quick Actions</h3>
-        </div>
-        """, unsafe_allow_html=True)
-        
-        analyze_button = st.button("🚀 Analyze Property", type="primary", use_container_width=True)
-        
-        if st.session_state.analysis_results:
-            col_a, col_b = st.columns(2)
-            with col_a:
-                if st.button("📄 Reports", use_container_width=True):
-                    pass
-            with col_b:
-                if st.button("📊 History", use_container_width=True):
-                    pass
-        
-        # Sample addresses with enhanced styling
-        st.markdown("""
-        <div style="background: linear-gradient(135deg, #3498db 0%, #2980b9 100%);
-                    padding: 1.5rem;
-                    border-radius: 15px;
-                    margin-top: 1.5rem;
-                    box-shadow: 0 10px 35px rgba(52, 152, 219, 0.4);
-                    border: 1px solid rgba(255, 255, 255, 0.1);">
-            <h4 style="margin: 0 0 1rem 0; color: white; text-align: center;">
-                📍 Sample Addresses
+            <h4 style="margin: 0 0 1rem 0; color: #ffffff; text-align: center; font-weight: 600;">
+                🏡 Sample Properties
             </h4>
-            <p style="margin: 0; color: rgba(255, 255, 255, 0.9); text-align: center; font-size: 0.9rem;">
-                Click any address below to analyze instantly
+            <p style="margin: 0; color: #ffffff; text-align: center; font-size: 0.9rem;">
+                Click any address below for instant AI analysis
             </p>
         </div>
         """, unsafe_allow_html=True)
@@ -675,14 +1352,14 @@ def render_property_analysis_page():
         
         # Analysis tips
         st.markdown("""
-        <div style="background: linear-gradient(135deg, #f39c12 0%, #e67e22 100%);
+        <div style="background: rgba(26, 26, 26, 0.95);
                     padding: 1rem;
-                    border-radius: 15px;
+                    border-radius: 12px;
                     margin-top: 1rem;
-                    box-shadow: 0 10px 35px rgba(243, 156, 18, 0.4);
+                    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
                     border: 1px solid rgba(255, 255, 255, 0.1);">
-            <h5 style="margin: 0 0 0.5rem 0; color: white;">💡 Tips for Best Results</h5>
-            <ul style="margin: 0; color: rgba(255, 255, 255, 0.95); font-size: 0.9rem;">
+            <h5 style="margin: 0 0 0.5rem 0; color: #ffffff;">💡 Tips for Best Results</h5>
+            <ul style="margin: 0; color: #ffffff; font-size: 0.9rem;">
                 <li>Include full street address</li>
                 <li>Add "Oakville, ON" if not included</li>
                 <li>Postal codes improve accuracy</li>
@@ -696,8 +1373,9 @@ def render_property_analysis_page():
         del st.session_state.sample_address
         perform_property_analysis(address_input, custom_lat, custom_lng, analysis_depth)
     
-    # Analysis execution
-    elif analyze_button and address_input:
+    # Analysis execution  
+    analyze_button = st.button("🚀 Analyze Property", type="primary", use_container_width=True)
+    if analyze_button and address_input:
         perform_property_analysis(address_input, custom_lat, custom_lng, analysis_depth)
     
     # Display results
@@ -777,13 +1455,6 @@ def perform_property_analysis(address: str, custom_lat: float = 0.0, custom_lng:
 def display_analysis_results(analysis, include_viz: bool = True):
     """Display comprehensive analysis results"""
     
-    # Confidence score header
-    confidence_class = get_confidence_class(analysis.confidence_score)
-    st.markdown(f"""
-    <div class="confidence-score {confidence_class}">
-        Analysis Confidence: {analysis.confidence_score:.1%}
-    </div>
-    """, unsafe_allow_html=True)
     
     # Main results tabs
     tab1, tab2, tab3, tab4, tab5 = st.tabs([
@@ -920,18 +1591,35 @@ def display_building_potential_tab(analysis, include_viz: bool):
                 go.Bar(
                     x=['Buildable', 'Unbuildable'],
                     y=[buildable_area, unbuildable_area],
-                    marker_color=['#2E8B57', '#CD5C5C'],
+                    marker_color=['#00D4AA', '#FF6B6B'],
                     text=[f'{buildable_area:.1f} m²', f'{unbuildable_area:.1f} m²'],
-                    textposition='auto'
+                    textposition='auto',
+                    textfont=dict(color='white', size=14, family='Inter')
                 )
             ])
             
             fig.update_layout(
-                title='Lot Area Breakdown',
+                title={
+                    'text': 'Lot Area Breakdown',
+                    'font': {'color': 'white', 'size': 18, 'family': 'Inter'}
+                },
                 xaxis_title='Area Type',
                 yaxis_title='Area (m²)',
                 showlegend=False,
-                height=400
+                height=400,
+                plot_bgcolor='rgba(26, 26, 26, 0.95)',
+                paper_bgcolor='rgba(26, 26, 26, 0.95)',
+                font=dict(color='white', family='Inter'),
+                xaxis=dict(
+                    color='white',
+                    gridcolor='rgba(255, 255, 255, 0.2)',
+                    title_font=dict(color='white', size=14)
+                ),
+                yaxis=dict(
+                    color='white',
+                    gridcolor='rgba(255, 255, 255, 0.2)',
+                    title_font=dict(color='white', size=14)
+                )
             )
             
             st.plotly_chart(fig, use_container_width=True)
@@ -979,22 +1667,42 @@ def display_setbacks_tab(analysis, include_viz: bool):
             setback_names = [name.replace('_', ' ').title() for name in setbacks.keys()]
             setback_values = list(setbacks.values())
             
+            # Use gradient colors for different setbacks
+            colors = ['#3B82F6', '#10B981', '#F59E0B', '#EF4444'][:len(setback_values)]
+            
             fig = go.Figure(data=[
                 go.Bar(
                     x=setback_names,
                     y=setback_values,
-                    marker_color='#4682B4',
+                    marker_color=colors,
                     text=[f'{v:.1f} m' for v in setback_values],
-                    textposition='auto'
+                    textposition='auto',
+                    textfont=dict(color='white', size=12, family='Inter')
                 )
             ])
             
             fig.update_layout(
-                title='Setback Requirements',
+                title={
+                    'text': 'Setback Requirements',
+                    'font': {'color': 'white', 'size': 18, 'family': 'Inter'}
+                },
                 xaxis_title='Setback Type',
                 yaxis_title='Distance (m)',
                 showlegend=False,
-                height=400
+                height=400,
+                plot_bgcolor='rgba(26, 26, 26, 0.95)',
+                paper_bgcolor='rgba(26, 26, 26, 0.95)',
+                font=dict(color='white', family='Inter'),
+                xaxis=dict(
+                    color='white',
+                    gridcolor='rgba(255, 255, 255, 0.2)',
+                    title_font=dict(color='white', size=14)
+                ),
+                yaxis=dict(
+                    color='white',
+                    gridcolor='rgba(255, 255, 255, 0.2)',
+                    title_font=dict(color='white', size=14)
+                )
             )
             
             st.plotly_chart(fig, use_container_width=True)
@@ -1211,34 +1919,6 @@ def render_interactive_map_page():
         clicked_data = map_data['last_object_clicked']
         st.json(clicked_data)
 
-def render_batch_analysis_page():
-    """Render batch analysis page for multiple properties"""
-    st.header("📊 Batch Property Analysis")
-    
-    st.info("Upload a CSV file with addresses or enter multiple addresses for batch analysis.")
-    
-    # Upload option
-    uploaded_file = st.file_uploader("Upload CSV file", type=['csv'])
-    
-    if uploaded_file is not None:
-        df = pd.read_csv(uploaded_file)
-        st.subheader("📁 Uploaded Data")
-        st.dataframe(df.head())
-        
-        if st.button("🚀 Analyze All Properties"):
-            st.info("Batch analysis would be implemented here...")
-    
-    # Manual entry option
-    st.subheader("✏️ Manual Entry")
-    addresses_text = st.text_area(
-        "Enter addresses (one per line)",
-        height=150,
-        placeholder="383 Maplehurst Ave, Oakville\n125 Navy St, Oakville\n1011 Upper Middle Rd, Oakville"
-    )
-    
-    if st.button("🔍 Analyze Addresses") and addresses_text:
-        addresses = [addr.strip() for addr in addresses_text.split('\n') if addr.strip()]
-        st.info(f"Would analyze {len(addresses)} properties...")
 
 def render_reports_page():
     """Render reports and export page"""
@@ -1306,6 +1986,267 @@ def generate_report(analysis, report_type: str):
             
     except Exception as e:
         st.error(f"❌ Report generation failed: {str(e)}")
+
+def render_ai_assistant_page():
+    """Render the AI Assistant chatbot page"""
+    if not CHATBOT_AVAILABLE:
+        st.error("❌ Chatbot components are not available. Please check the installation.")
+        return
+    
+    st.header("🤖 AI Zoning Assistant")
+    
+    # Initialize API key from environment
+    import os
+    from dotenv import load_dotenv
+    
+    # Load environment variables
+    load_dotenv()
+    
+    # Get API key from environment
+    if not hasattr(st.session_state, 'groq_api_key'):
+        groq_api_key = os.getenv('GROQ_API_KEY')
+        if groq_api_key:
+            st.session_state.groq_api_key = groq_api_key
+            # Try to initialize Groq with the environment key
+            if st.session_state.chatbot.llm_manager.set_groq_api_key(groq_api_key):
+                st.success("✅ AI Enhanced - Groq API connected successfully!")
+            else:
+                st.warning("⚠️ AI configuration issue. Using fallback models.")
+        else:
+            st.session_state.groq_api_key = None
+            st.info("💡 Using standard AI models. Configure GROQ_API_KEY environment variable for enhanced performance.")
+    
+    # Initialize session if needed
+    if not st.session_state.chat_session_id:
+        st.session_state.chat_session_id = st.session_state.chatbot.context_manager.create_session()
+    
+    # Process documents if not already done
+    if not st.session_state.documents_processed:
+        with st.spinner("🔄 Processing PDF documents for enhanced assistance..."):
+            try:
+                st.session_state.pdf_processor.process_all_documents()
+                st.session_state.documents_processed = True
+                st.success("✅ Documents processed successfully!")
+            except Exception as e:
+                st.warning(f"⚠️ Document processing failed: {e}")
+                st.info("The assistant will still work with basic knowledge.")
+    
+    # Sidebar with features
+    with st.sidebar:
+        st.markdown("""
+        <div class="ai-chat-card">
+            <h3 style="margin: 0 0 1rem 0; color: #ffffff !important; font-weight: 600; text-align: center;">🤖 How I Can Help</h3>
+            <div style="background: rgba(50, 50, 50, 0.8) !important; border-radius: 12px; padding: 1rem; backdrop-filter: blur(5px);">
+                <ul style="margin: 0; font-size: 0.9rem; color: #ffffff !important; line-height: 1.8;">
+                    <li style="color: #ffffff !important;"><strong style="color: #ffffff !important;">Zoning regulations</strong> & requirements</li>
+                    <li style="color: #ffffff !important;"><strong style="color: #ffffff !important;">Building setback</strong> calculations</li>
+                    <li style="color: #ffffff !important;"><strong style="color: #ffffff !important;">Lot coverage</strong> & height limits</li>
+                    <li style="color: #ffffff !important;"><strong style="color: #ffffff !important;">Special provisions</strong> (SP:1, SP:15, etc.)</li>
+                    <li style="color: #ffffff !important;"><strong style="color: #ffffff !important;">Heritage & conservation</strong> areas</li>
+                    <li style="color: #ffffff !important;"><strong style="color: #ffffff !important;">Document searches</strong> & references</li>
+                    <li style="color: #ffffff !important;"><strong style="color: #ffffff !important;">Property analysis</strong> explanations</li>
+                </ul>
+            </div>
+        </div>
+        """, unsafe_allow_html=True)
+        
+        # Quick questions
+        st.markdown("""
+        <h3 style="color: #ffffff !important; font-weight: 600; margin: 1.5rem 0 1rem 0; text-align: center;">⚡ Quick Questions</h3>
+        """, unsafe_allow_html=True)
+        
+        quick_questions = st.session_state.chatbot.get_suggested_questions(
+            {"analysis_context": st.session_state.analysis_results.__dict__ if st.session_state.analysis_results else None}
+        )
+        
+        for i, question in enumerate(quick_questions[:6]):
+            st.markdown(f"""
+            <div class="quick-question-btn" onclick="document.querySelector('[data-testid=\'stButton\'] button').click();" style="width: 100%; text-align: center; margin-bottom: 0.5rem;">
+                {question}
+            </div>
+            """, unsafe_allow_html=True)
+            
+            if st.button("Ask", key=f"quick_q_{i}", help=question):
+                st.session_state.quick_question = question
+                st.rerun()
+        
+        # Clear chat button
+        if st.button("🗑️ Clear Chat", help="Clear conversation history"):
+            st.session_state.chat_history = []
+            st.session_state.chatbot.clear_session(st.session_state.chat_session_id)
+            st.session_state.chat_session_id = st.session_state.chatbot.context_manager.create_session()
+            st.success("Chat cleared!")
+            st.rerun()
+    
+    # Main chat interface header
+    st.markdown("""
+    <div style="background: rgba(26, 26, 26, 0.95) !important;
+                border: 1px solid rgba(255, 255, 255, 0.1) !important;
+                padding: 2.5rem 2rem;
+                border-radius: 12px;
+                text-align: center;
+                margin-bottom: 2rem;
+                position: relative;
+                overflow: hidden;
+                box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);">
+        <div style="position: absolute; top: 1rem; right: 1rem; font-size: 3rem; opacity: 0.1; animation: float 3s ease-in-out infinite;">🤖</div>
+        <div style="position: relative; z-index: 2;">
+            <h1 style="margin: 0; color: #ffffff !important; font-weight: 700; font-size: 2.5rem; letter-spacing: -0.025em;">
+                Ask me anything about Oakville zoning!
+            </h1>
+            <p style="margin: 1rem 0 0 0; color: #ffffff !important; font-size: 1.1rem; font-weight: 400; opacity: 0.9;">
+                I can help with regulations, calculations, special provisions, and document searches
+            </p>
+            <div style="margin-top: 1.5rem; display: flex; justify-content: center; gap: 2rem; flex-wrap: wrap;">
+                <span style="background: rgba(50, 50, 50, 0.8) !important; padding: 0.5rem 1rem; border-radius: 20px; color: #ffffff !important; font-weight: 500; font-size: 0.9rem;">📋 Zoning Rules</span>
+                <span style="background: rgba(50, 50, 50, 0.8) !important; padding: 0.5rem 1rem; border-radius: 20px; color: #ffffff !important; font-weight: 500; font-size: 0.9rem;">🔢 Calculations</span>
+                <span style="background: rgba(50, 50, 50, 0.8) !important; padding: 0.5rem 1rem; border-radius: 20px; color: #ffffff !important; font-weight: 500; font-size: 0.9rem;">🏛️ Heritage Info</span>
+                <span style="background: rgba(50, 50, 50, 0.8) !important; padding: 0.5rem 1rem; border-radius: 20px; color: #ffffff !important; font-weight: 500; font-size: 0.9rem;">📄 Document Search</span>
+            </div>
+        </div>
+    </div>
+    """, unsafe_allow_html=True)
+    
+    # Chat history display
+    chat_container = st.container()
+    
+    with chat_container:
+        if st.session_state.chat_history:
+            for message in st.session_state.chat_history:
+                with st.chat_message(message["role"]):
+                    st.markdown(message["content"])
+                    
+                    # Add metadata for assistant messages
+                    if message["role"] == "assistant" and "metadata" in message:
+                        metadata = message["metadata"]
+                        if metadata.get("intent") and metadata.get("confidence"):
+                            st.caption(f"Intent: {metadata['intent']} | Confidence: {metadata['confidence']:.1%}")
+        else:
+            # Welcome message
+            with st.chat_message("assistant"):
+                welcome_msg = """
+                👋 Hello! I'm your AI Zoning Assistant for Oakville real estate.
+                
+                I can help you understand:
+                • **Zoning rules** for different zones (RL1-RL11, RUC, RM1-RM4, RH)
+                • **Building requirements** like setbacks, height limits, and lot coverage
+                • **Special provisions** and property-specific rules
+                • **Heritage and conservation** area restrictions
+                • **Document searches** in municipal by-laws
+                
+                What would you like to know about Oakville zoning?
+                """
+                st.markdown(welcome_msg)
+    
+    # Chat input
+    if prompt := st.chat_input("Ask me about Oakville zoning regulations..."):
+        process_chat_message(prompt)
+    
+    # Handle quick questions
+    if 'quick_question' in st.session_state:
+        process_chat_message(st.session_state.quick_question)
+        del st.session_state.quick_question
+    
+    # Analysis context integration
+    if st.session_state.analysis_results:
+        st.markdown("---")
+        st.subheader("🔗 Current Analysis Context")
+        
+        col1, col2, col3 = st.columns(3)
+        with col1:
+            st.metric("Property", st.session_state.analysis_results.address)
+        with col2:
+            st.metric("Zone", st.session_state.analysis_results.zone_id)
+        with col3:
+            st.metric("Confidence", f"{st.session_state.analysis_results.confidence_score:.1%}")
+        
+        if st.button("🔍 Ask about my current analysis", help="Get help understanding your current property analysis"):
+            context_question = f"Can you explain the analysis results for {st.session_state.analysis_results.address} in zone {st.session_state.analysis_results.zone_id}?"
+            process_chat_message(context_question)
+
+def process_chat_message(user_message: str):
+    """Process a chat message from the user"""
+    # Add user message to history
+    st.session_state.chat_history.append({"role": "user", "content": user_message})
+    
+    # Display user message
+    with st.chat_message("user"):
+        st.markdown(user_message)
+    
+    # Get analysis context if available
+    analysis_context = None
+    if st.session_state.analysis_results:
+        analysis_context = {
+            "address": st.session_state.analysis_results.address,
+            "zone_id": st.session_state.analysis_results.zone_id,
+            "zone_name": st.session_state.analysis_results.zone_name,
+            "lot_area": st.session_state.analysis_results.lot_area,
+            "max_buildable_area": st.session_state.analysis_results.max_buildable_area,
+            "setbacks": st.session_state.analysis_results.setbacks,
+            "special_considerations": {
+                "conservation_area": st.session_state.analysis_results.is_conservation_area,
+                "heritage_property": st.session_state.analysis_results.is_heritage_property,
+                "arborist_required": st.session_state.analysis_results.arborist_required
+            }
+        }
+    
+    # Process message with chatbot
+    with st.spinner("🤖 Thinking..."):
+        try:
+            # Use asyncio to run the async method
+            loop = asyncio.new_event_loop()
+            asyncio.set_event_loop(loop)
+            
+            try:
+                response_data = loop.run_until_complete(
+                    st.session_state.chatbot.process_message(
+                        user_message,
+                        st.session_state.chat_session_id,
+                        analysis_context
+                    )
+                )
+            finally:
+                loop.close()
+            
+            response_content = response_data.get("response", "I apologize, but I couldn't process your request.")
+            
+            # Add assistant response to history
+            assistant_message = {
+                "role": "assistant",
+                "content": response_content,
+                "metadata": {
+                    "intent": response_data.get("intent"),
+                    "confidence": response_data.get("confidence"),
+                    "timestamp": datetime.now().isoformat()
+                }
+            }
+            
+            st.session_state.chat_history.append(assistant_message)
+            
+            # Display assistant response
+            with st.chat_message("assistant"):
+                st.markdown(response_content)
+                
+                # Show metadata
+                if response_data.get("intent") and response_data.get("confidence"):
+                    st.caption(f"Intent: {response_data['intent']} | Confidence: {response_data['confidence']:.1%}")
+        
+        except Exception as e:
+            logger.error(f"Chat processing error: {e}")
+            
+            error_response = "I apologize, but I encountered an error processing your question. Please try rephrasing your question about Oakville zoning regulations."
+            
+            st.session_state.chat_history.append({
+                "role": "assistant",
+                "content": error_response,
+                "metadata": {"error": True}
+            })
+            
+            with st.chat_message("assistant"):
+                st.error(error_response)
+    
+    # Force rerun to show new messages
+    st.rerun()
 
 def render_about_page():
     """Render about page with system information"""
@@ -1385,37 +2326,45 @@ def main():
         render_property_analysis_page()
     elif selected_page == "Interactive Map":
         render_interactive_map_page()
-    elif selected_page == "Batch Analysis":
-        render_batch_analysis_page()
+    elif selected_page == "AI Assistant":
+        render_ai_assistant_page()
     elif selected_page == "Reports":
         render_reports_page()
     elif selected_page == "About":
         render_about_page()
     
-    # Enhanced Footer
+    # Simple Professional Footer using Streamlit components
+    st.markdown("---")
+    st.markdown("###")
+    
+    # Feature highlights
+    col1, col2, col3, col4 = st.columns(4)
+    
+    with col1:
+        st.markdown("#### 🤖 AI Assistant")
+        st.caption("Smart Q&A")
+    
+    with col2:
+        st.markdown("#### 📊 Real-time Analysis")
+        st.caption("Instant Results")
+    
+    with col3:
+        st.markdown("#### 🗺️ Interactive Maps")
+        st.caption("Visual Analysis")
+    
+    with col4:
+        st.markdown("#### 📄 Smart Reports")
+        st.caption("Professional Docs")
+    
+    st.markdown("###")
+    
+    # Footer info
     st.markdown("""
-    <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-                color: white;
-                padding: 2rem 1rem;
-                border-radius: 15px;
-                text-align: center;
-                margin-top: 3rem;
-                box-shadow: 0 8px 32px rgba(102, 126, 234, 0.3);">
-        <div style="display: flex; justify-content: center; align-items: center; margin-bottom: 1rem;">
-            <div style="font-size: 2rem; margin-right: 1rem;">🏠</div>
-            <div>
-                <h4 style="margin: 0; color: white;">AI-Powered Zoning Calculator v2.0</h4>
-                <p style="margin: 0.5rem 0 0 0; opacity: 0.9;">Town of Oakville Real Estate Analysis</p>
-            </div>
-        </div>
-        <div style="border-top: 1px solid rgba(255,255,255,0.3); padding-top: 1rem; margin-top: 1rem;">
-            <p style="margin: 0; font-size: 0.9rem; opacity: 0.8;">
-                🤖 Powered by Advanced AI • 📊 Real-time Analysis • 🗺️ Interactive Mapping • 📄 Professional Reports
-            </p>
-            <p style="margin: 0.5rem 0 0 0; font-size: 0.8rem; opacity: 0.7;">
-                Generated with ❤️ by AI Systems | Built for the Oakville Community
-            </p>
-        </div>
+    <div style="text-align: center; padding: 2rem 0;">
+        <h3 style="color: #f8fafc; margin-bottom: 1rem;">AI-Powered Zoning Calculator v2.0</h3>
+        <p style="color: #cbd5e1; margin-bottom: 2rem;">Town of Oakville • Real Estate Analysis & AI Assistant</p>
+        <p style="color: #94a3b8; font-size: 0.9rem;">⚡ Powered by Advanced Artificial Intelligence & Machine Learning</p>
+        <p style="color: #94a3b8; font-size: 0.85rem; margin-top: 1rem;">© 2024 AI Zoning Calculator • Professional Real Estate Analysis</p>
     </div>
     """, unsafe_allow_html=True)
 

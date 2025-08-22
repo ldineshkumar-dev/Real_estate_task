@@ -2,6 +2,9 @@ venv/
 data
 __pycache__
 chroma_db
-.sqlite3
-.env
+*.sqlite3
 zoning_ai.db
+reports/
+temp/
+logs/
+.env
